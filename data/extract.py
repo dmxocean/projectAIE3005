@@ -41,8 +41,8 @@ def is_valid_gzip(archive_path: str) -> bool:
     Returns:
         bool: True when gzip integrity passes, False otherwise
     """
-    if not os.path.isfile(archive_path) or os.path.getsize(archive_path) == 0:
-        return False
+    if os.path.exists(archive_path + ".aria2") or not os.path.isfile(archive_path) or os.path.getsize(archive_path) == 0:
+        return False  # Skip active aria2c transfers and missing archives immediately
 
     res = subprocess.run(["gzip", "-t", archive_path], stderr=subprocess.DEVNULL)  # Confirm full archive EOF before extracting
     return res.returncode == 0
@@ -86,7 +86,7 @@ def extract_archive(archive_path: str, target_dir: str, strip_root: bool = False
                             shutil.copyfileobj(src, dst, length=1024 * 1024)  # Write with default umask instead of archive permissions
                     except PermissionError:
                         if out_path.endswith(".tsv"):
-                            continue  # Shared /ai/data NFS mount blocks .tsv file creation; manifests only need .wav and .normalized.txt
+                            continue  # Shared cluster NFS mount may block .tsv file creation; manifests only need .wav and .normalized.txt
                         raise
 
 
@@ -217,6 +217,8 @@ def build_libritts_manifests(libritts_dir: str) -> Dict[str, int]:
         # Audio header and normalized transcript collection
         pattern = os.path.join(split_dir, "*", "*", "*.wav")
         for wav_path in sorted(glob.glob(pattern)):
+            if os.path.basename(wav_path).startswith(".!!!"):
+                continue  # Ignore cluster NFS canary files
             sr, ch, dur = wav_info(wav_path)
             if sr != 24000 or ch != 1 or not (min_d <= dur <= max_d):
                 continue  # Exclude clips outside valid duration bounds or non-24kHz mono format
@@ -276,6 +278,8 @@ def build_thchs30_manifest(thchs_dir: str) -> int:
 
     by_spk: Dict[str, List[Dict[str, Any]]] = {}
     for wav_path in sorted(glob.glob(os.path.join(test_dir, "*.wav"))):
+        if os.path.basename(wav_path).startswith(".!!!"):
+            continue  # Ignore cluster NFS canary files
         sr, ch, dur = wav_info(wav_path)
         if sr != 16000 or ch != 1 or dur < 1.5:
             continue  # Enforce native 16 kHz wideband mono audio for cross-lingual testing
@@ -303,8 +307,8 @@ def link_storage(src_dir: str, dst_link: str) -> None:
     Create a symlink from the workspace data folder to the external storage directory
 
     Args:
-        src_dir (str): Physical dataset path under /ai/data
-        dst_link (str): Target symlink path inside projectAIE3005/data/raw
+        src_dir (str): Physical dataset path under storage directory
+        dst_link (str): Target symlink path inside /ai/server/data/raw
     Returns:
         None
     """
@@ -393,8 +397,8 @@ def main() -> None:
 
     libritts_dir = os.path.join(RAW_DIR, "libritts-24k")
     thchs_dir = os.path.join(RAW_DIR, "thchs30-16k")
-    link_storage(libritts_storage, libritts_dir)  # Expose /ai/data/libritts-24k inside projectAIE3005/data/raw
-    link_storage(thchs_storage, thchs_dir)  # Expose /ai/data/thchs30-16k inside projectAIE3005/data/raw
+    link_storage(libritts_storage, libritts_dir)  # Expose external LibriTTS storage inside /ai/server/data/raw
+    link_storage(thchs_storage, thchs_dir)  # Expose external THCHS-30 storage inside /ai/server/data/raw
 
     en_counts = build_libritts_manifests(libritts_dir)
     zh_count = build_thchs30_manifest(thchs_dir)

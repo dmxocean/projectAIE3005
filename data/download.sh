@@ -46,12 +46,20 @@ fetch_archive() {
     for round in $(seq 1 15); do
         for url in "${mirrors[@]}"; do
             echo "[try] ${filename} <- ${url} (round ${round}/15)"
-            curl -sS -L -C - --fail \
-                --connect-timeout 15 \
-                --speed-limit 10240 \
-                --speed-time 45 \
-                -o "${dest}" \
-                "${url}/${filename}" >> "${log_file}" 2>&1
+            if [ -x "/root/miniconda3/envs/AIE/bin/aria2c" ]; then
+                /root/miniconda3/envs/AIE/bin/aria2c -c -x 16 -s 16 -k 1M \
+                    --connect-timeout=15 --timeout=45 --max-tries=0 --retry-wait=3 \
+                    --auto-file-renaming=false --allow-overwrite=true \
+                    -d "${ARCHIVE_DIR}" -o "${filename}" \
+                    "${url}/${filename}" >> "${log_file}" 2>&1
+            else
+                curl -sS -L -C - --fail \
+                    --connect-timeout 15 \
+                    --speed-limit 10240 \
+                    --speed-time 45 \
+                    -o "${dest}" \
+                    "${url}/${filename}" >> "${log_file}" 2>&1
+            fi
             local rc=$?
             if [ "${rc}" -eq 0 ] || gzip -t "${dest}" 2>/dev/null; then
                 rm -f "${log_file}"
