@@ -3,6 +3,6 @@
 Headless speech compression, neural vocoding, and perceptual evaluation package
 """
 
-from src import audio, paths
+from src import audio, mel, paths
 
-__all__ = ["paths", "audio"]
+__all__ = ["paths", "audio", "mel"]
