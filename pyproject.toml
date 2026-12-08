@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aie3005-speech-codec"
+version = "0.1.0"
+description = "Low-bitrate speech compression comparing designed DCT and learned FSQ bottlenecks with Vocos GAN repair"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
